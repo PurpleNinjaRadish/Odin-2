@@ -2,7 +2,7 @@
 
 **Open the demo: [purpleninjaradish.github.io/Odin-2](https://purpleninjaradish.github.io/Odin-2/)**
 
-Odin, the Secure Student Analyzer, version 0.10.0-alpha. Every student and teacher in this demo is invented. Never enter real student information here: the real Odin runs offline on the Project Cerberus server at school.
+Odin, the Secure Student Analyzer, version 0.11.0-alpha. Every student and teacher in this demo is invented. Never enter real student information here: the real Odin runs offline on the Project Cerberus server at school.
 
 ## Test it on another device
 
@@ -19,6 +19,8 @@ To install it as an app with its own icon:
 | Computer | In Chrome or Edge, click the install button at the right of the address bar |
 
 On a phone, the bar at the bottom holds Class, Student, Focus, Practice and Fluency, and **More** has the other views. **Menu** (top right) has the class, Reading or Math, and Codes or Names.
+
+**Two-week lesson plans from your curriculum: Di-Jestor (new in 0.11).** Try it here: **[Di-Jestor demo](https://purpleninjaradish.github.io/Odin-2/di-jestor/)**. Pick a class (all invented), set your daily schedule and how much time goes to the skill that needs remediation, add your roadmap, slide shows (.pptx), textbook PDFs or Word files (or **Use the sample unit**), and Di-Jestor reads what the class needs from Odin, shows which pages and activities best reach each skill, and lays out ten days in 30-minute blocks: activating prior knowledge, a pre-check, lessons with skill time for each primary need, practice, and a post-check after 2 or 3 lessons. **Today** shows each day block by block. It works without AI, or with a model you link (one on your own computer, a free tier, or paid). At school, Odin serves it at `/di-jestor/`, and its checks are scored by Odin. Source: [di-jestor-src](di-jestor-src/).
 
 **Scan the sheets with a phone: DI-ana (new).** [DI-ana](https://github.com/PurpleNinjaRadish/DI-ana) (Diagnostic testing and Intervention automatic analysis) is a separate app that reads Odin's paper pre-checks, practice sheets and post-checks with the phone's camera: hold the phone over each sheet until it beeps. Try its demo here: **[DI-ana demo](https://purpleninjaradish.github.io/Odin-2/diana/)**; a walkthrough opens the first time (print its sample sheets, fill in a few bubbles, and scan them; or try pretend pictures). The Android app: [diana-android.apk](https://github.com/PurpleNinjaRadish/DI-ana/raw/android-build/diana-android.apk). DI-ana's demo has its own sheets: sheets printed from this Odin demo have other numbers. Odin's own **Scan sheets** now reads phone photos too.
 

@@ -1,0 +1,83 @@
+{
+ "odinVersion": "0.11.0-alpha",
+ "odinCommit": "88fc27ace14b3788058a51595ce117a92dc1786f (with changes not yet committed)",
+ "copied": "2026-12-03",
+ "files": {
+  "ai.js": {
+   "from": "page-src/src/ai.js",
+   "sha256": "981a5b266fd5ebe2790229baf1a4761a72f0cb264eee2113411d6770bdd0246f"
+  },
+  "demo/school.json": {
+   "from": "page-src/demo/school.json",
+   "sha256": "706ac1bd81d9979c3d0fb9f0e59054d6a95c2b1cd9a6135e6ec0ebb4bec0d199"
+  },
+  "engine.js": {
+   "from": "page-src/src/engine.js",
+   "sha256": "d9c71e5de477d884bef981f6278e7111f2d32fa84f1f38954385b699b561fae2"
+  },
+  "fonts/LICENSE-atkinson-hyperlegible-mono.txt": {
+   "from": "public/fonts/LICENSE-atkinson-hyperlegible-mono.txt",
+   "sha256": "05327050630a640eb824c8fcb7de8b2e605600d8863e4f531ca7c348239916c6"
+  },
+  "fonts/LICENSE-atkinson-hyperlegible-next.txt": {
+   "from": "public/fonts/LICENSE-atkinson-hyperlegible-next.txt",
+   "sha256": "474a034e99845062f661855caaa505880d0e9009deddc2727a92795eab374955"
+  },
+  "fonts/LICENSE-bricolage-grotesque.txt": {
+   "from": "public/fonts/LICENSE-bricolage-grotesque.txt",
+   "sha256": "923f4ddf0fd39f9b7794ab0df7332f3d95dc43e8ad7ec2289d6d9e8491177f51"
+  },
+  "fonts/atkinson-hyperlegible-mono-latin-400-normal.woff2": {
+   "from": "public/fonts/atkinson-hyperlegible-mono-latin-400-normal.woff2",
+   "sha256": "87b5b94c18025729fc6ed4e8c25221ade3746dc87213943fa4de49f1f0f26787"
+  },
+  "fonts/atkinson-hyperlegible-mono-latin-600-normal.woff2": {
+   "from": "public/fonts/atkinson-hyperlegible-mono-latin-600-normal.woff2",
+   "sha256": "a52c1396b3cc1b7c7e52dcb39ed9ed2aeb1b7b0ff3572bca076e441aa7d906f6"
+  },
+  "fonts/atkinson-hyperlegible-next-latin-400-normal.woff2": {
+   "from": "public/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2",
+   "sha256": "5cb240a4d99ab7e6fc3a4d4e6d11d89789fdffe9c86a8384000d662c53283f6f"
+  },
+  "fonts/atkinson-hyperlegible-next-latin-600-normal.woff2": {
+   "from": "public/fonts/atkinson-hyperlegible-next-latin-600-normal.woff2",
+   "sha256": "828f4525c741b6864718e41aa23a4acbc049b35e6271317c0fd86e0702dd5d2e"
+  },
+  "fonts/atkinson-hyperlegible-next-latin-700-normal.woff2": {
+   "from": "public/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2",
+   "sha256": "0dbe07ed7679407db9d90f747d5ca3bd1b2bb7ccbcbe41c8246cfc6d2c7bc3bc"
+  },
+  "fonts/bricolage-grotesque-latin-opsz-normal.woff2": {
+   "from": "public/fonts/bricolage-grotesque-latin-opsz-normal.woff2",
+   "sha256": "a79fdb52d4a5c76552452f69202add96e287401fff03d3e8c0e38b4dcb5a99cd"
+  },
+  "fonts/fonts.css": {
+   "from": "public/fonts/fonts.css",
+   "sha256": "bddbcb265c8b17476a19a2b6c25dc111e870987f27d3b19f97b134759641bd47"
+  },
+  "pdf.js": {
+   "from": "page-src/src/pdf.js",
+   "sha256": "cc91b8b95f423c23bc2f961377c558034bfbe4b051ca0b69fd66d96c42a373b3"
+  },
+  "sheets.js": {
+   "from": "page-src/src/sheets.js",
+   "sha256": "096c5da2f4f8537bfb29b3d83046f73a32b74e76852d38e9affe57ee770e3f22"
+  },
+  "sheets_math.js": {
+   "from": "page-src/src/sheets_math.js",
+   "sha256": "6391d77a7d2d192c79150e9e0afe7e84751485aee5f890207c0977de4d06dabc"
+  },
+  "sheets_passages.js": {
+   "from": "page-src/src/sheets_passages.js",
+   "sha256": "ee079d90f74e92bd14ca326c4740ac4a8c6e85226db6cbd9f7cc95e9f4386fe7"
+  },
+  "sheets_pdf.js": {
+   "from": "page-src/src/sheets_pdf.js",
+   "sha256": "a9c14808408a101e0bba8243ff9b48934905f1386a228fb797e2cc4c334573dc"
+  },
+  "sheets_reading.js": {
+   "from": "page-src/src/sheets_reading.js",
+   "sha256": "08d9477cbec72a38501e3b26ce4b8f564bec6c195b8c7adfd8c6da6252bcb619"
+  }
+ }
+}

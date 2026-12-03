@@ -1,0 +1,29 @@
+{
+ "name": "Di-Jestor demo \u00b7 curriculum to lesson plans",
+ "short_name": "Di-Jestor",
+ "description": "Turns a roadmap, slide shows and textbook pages into a two-week plan built for the class's needs in Odin. A demo with invented students.",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#F2F4F8",
+ "theme_color": "#2F55A4",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

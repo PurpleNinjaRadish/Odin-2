@@ -3632,6 +3632,11 @@ function standards(data, subject, code, taught) {
     for (const f of files.filter(f => f.source === "Performance Matters")) {
       f.items.forEach((it, k) => { if (it.code === st.code && f.rows[code]) items.push({ ...it, file: f.name, correct: f.rows[code][k] }); });
     }
+    // 0.11: a Di-Jestor post-check's questions tagged with this standard, once the student's sheet is scored
+    for (const set of (data.sets || []).filter(x => x.role === "post" && x.subject === subject && x.key && !x.key.includes("?"))) {
+      const sh = (set.sheets || []).find(x => x.code === code && x.status === "done" && x.answers);
+      if (sh) ((set.content || {}).items || []).forEach((it, k) => { if (it.code === st.code) items.push({ code: it.code, file: "Di-Jestor · " + set.title, correct: sh.answers[k] === set.key[k] ? 1 : 0 }); });
+    }
     let status, basis;
     const ir = st.code === phonicsCode ? files.find(f => f.source === "i-Ready") : null;
     if (!t.taught) {
@@ -3914,7 +3919,7 @@ const LIBRARY = {
 
 // ===== Odin 0.3: progress monitoring, weekly focus, interests and content matching =====
 // Plain code, no AI. Every number on screen can be traced to a row in the data.
-const ODIN_VERSION = "0.10.0-alpha";
+const ODIN_VERSION = "0.11.0-alpha";
 const CHECK_PASS = 0.8;   // a post-check at or above 80% means the weekly skill is met
 const CHECK_LOW = 0.6;    // two post-checks in a row under 60% on the same skill: not responding yet
 const YEAR_GROWTH = 1.0;  // a typical year of growth on the grade-level scale
@@ -5476,7 +5481,7 @@ function shBuildSetSheet(rec) {
     items = C.answers.map((n, i) => ({ stem: "", choices: Array.from({ length: Math.max(2, Math.min(5, n | 0)) }, () => ""), key: kidx(i) }));
     template = "answers";
   } else {
-    items = (C.items || []).map((it, i) => ({ stem: String(it.stem || ""), choices: (it.choices || []).map(String), key: kidx(i), hint: it.hint || "" }));
+    items = (C.items || []).map((it, i) => ({ stem: String(it.stem || ""), choices: (it.choices || []).map(String), key: kidx(i), hint: it.hint || "", fig: it.fig || null }));
     if (C.passage && C.passage.text) passage = { title: String(C.passage.title || ""), text: String(C.passage.text), poem: false, id: "set" };
     const young = (rec.band | 0) <= 1;
     template = passage ? (young ? "passage4" : "passage5") : (young && items.length <= 6 ? "grid6" : "grid8");
@@ -9119,6 +9124,7 @@ if (typeof module !== "undefined") module.exports = Object.assign(module.exports
               <td class="n">${a && b && a.status === "done" && b.status === "done" ? `${p100(a.right, a.total)}% → ${p100(b.right, b.total)}%` : "–"}</td></tr>`; }).join("")}
         </tbody></table></div></div>` : ""}
       ${made.length ? missedPanel(all) : ""}
+      ${unitPlansPanel()}
       ${setsPanel()}
     </section>`;
   }
@@ -10604,6 +10610,16 @@ if (typeof module !== "undefined") module.exports = Object.assign(module.exports
   const SET_WORD = { test: "Test", practice: "Practice sheet", worksheet: "Worksheet answers" };
   const setsHere = () => (DATA.sets || []).filter(s => !s.subject || s.subject === state.subject).slice().sort((a, b) => b.week.localeCompare(a.week) || b.id - a.id);
   const setDone = s => s.sheets.filter(x => x.status === "done");
+  // 0.11: two-week plans made in Di-Jestor (served by Odin at /di-jestor/; the demo's copy is next to Odin's demo)
+  const DJ_URL = SERVER ? "di-jestor/" : "https://purpleninjaradish.github.io/Odin-2/di-jestor/";
+  function unitPlansPanel() {
+    const list = (DATA.unitPlans || []).filter(p => p.subject === state.subject);
+    return `<div class="panel" id="unitplans-panel" style="display:grid;gap:10px">
+      <div class="head"><h3>Two-week plans</h3><a class="btn ghost sm" href="${DJ_URL}" ${SERVER ? "" : 'target="_blank" rel="noopener"'}>Open Di-Jestor</a></div>
+      <p class="small" style="max-width:86ch">Di-Jestor turns your roadmap, slide shows and textbook pages into a two-week plan in 30-minute blocks, built on this class's needs: skill time for each primary need, a pre-check, practice and a post-check after 2 or 3 lessons. Its checks are made here as sets: once scanned, the pre- and post-check scores count in each student's weekly focus, and the post-check counts for the standards it covers.</p>
+      ${list.length ? `<ul class="small" style="margin:0;padding-left:18px">${list.map(p => `<li><b>${esc(p.title)}</b> · ${esc(p.start)} to ${esc(p.end)} · ${(p.plan.days || []).filter(d => d.done).length} of ${(p.plan.days || []).length} days taught</li>`).join("")}</ul>` : `<p class="small muted">None for ${state.subject} yet.</p>`}
+    </div>`;
+  }
   function setsPanel() {
     const list = setsHere();
     return `<div class="panel" id="sets-panel" style="display:grid;gap:10px">
