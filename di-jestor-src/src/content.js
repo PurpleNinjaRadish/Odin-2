@@ -119,22 +119,76 @@ function djReadRoadmapCsv(t) {
   }).filter(l => l.date && l.title);
 }
 
+// ---------- a safety check: does this upload look like student data instead of curriculum content? ----------
+// Score reports, rosters and gradebooks have identity columns (student ID, date of birth), assessment columns (scale
+// score, percentile, placement) and short record lines: a name and then numbers. Stories, slides, textbook pages, math
+// problems and roadmaps have sentences, or lines that start with a date or a number. Codes and full names of students
+// Di-Jestor knows count too. "block": it is never added. "warn": the teacher can add it if it really is curriculum.
+const DJ_ID_WORDS = /\b(student\s*(id|number|#|no\.?|name)|stu\s*id|fleid|local\s*id|state\s*id|date\s*of\s*birth|birth\s*date|d\.?o\.?b\.?|ssn|social\s*security|guardian|parent\s*(name|phone|email)|home\s*(phone|address)|ell\s*status|ese\s*status|lep\s*status|primary\s*exceptionality|504\s*plan|ethnicity|lunch\s*status)\b/gi;
+const DJ_SCORE_WORDS = /\b(scale\s*score|percentile|overall\s*placement|placement|lexile|quantile|achievement\s*level|raw\s*score|percent\s*correct|%\s*correct|proficien\w*|i-?ready|fast\s*pm\s*\d|pm\s*[123]\b|performance\s*matters|diagnostic\s*\d|grade\s*equivalent|benchmark\s*score|mastery\s*(level|status)|test\s*score|score\s*range|growth\s*(score|measure))/gi;
+function djRecordLine(l) {
+  const t = l.trim();
+  if (t.length < 6 || t.length > 160 || /^[\d(]/.test(t) || /[.?!]["”]?$/.test(t)) return false;
+  const nums = t.match(/(?<![A-Za-z])\d+(?:[.,]\d+)?%?(?![A-Za-z])/g) || [];
+  if (nums.length < 2) return false;
+  const words = t.replace(/(?<![A-Za-z])\d+(?:[.,]\d+)?%?/g, " ").split(/[\s,;|\t]+/).filter(w => /[A-Za-z]/.test(w));
+  return words.length >= 1 && words.length <= 6 && /^[A-Z][A-Za-z'’-]+(,\s*[A-Z]|\s+[A-Z])/.test(t);
+}
+function djRosterHits(text, roster) {
+  const hits = new Set();
+  (roster || []).forEach(s => {
+    const c = String(s.code || "").replace(/[^\w-]/g, "");
+    if (c && new RegExp(`\\b${c}\\b`, "i").test(text)) hits.add("a student's code");
+    const parts = String(s.name || "").split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      const f = parts[0].replace(/[^\p{L}'-]/gu, ""), l = parts[parts.length - 1].replace(/[^\p{L}'-]/gu, "");
+      if (f && l && (new RegExp(`(?<![\\p{L}])${f}\\s+${l}\\.?(?![\\p{L}])`, "u").test(text) || new RegExp(`(?<![\\p{L}])${l},\\s*${f}(?![\\p{L}])`, "u").test(text))) hits.add("a student's full name");
+    }
+  });
+  return [...hits];
+}
+function djStudentDataCheck(text, roster) {
+  const t = String(text || ""), lines = t.split(/\n/).map(l => l.trim()).filter(Boolean);
+  const ids = [...new Set((t.match(DJ_ID_WORDS) || []).map(w => w.toLowerCase().replace(/\s+/g, " ")))];
+  const scores = [...new Set((t.match(DJ_SCORE_WORDS) || []).map(w => w.toLowerCase().replace(/\s+/g, " ")))];
+  const records = lines.filter(djRecordLine).length, prose = lines.filter(l => l.split(/\s+/).length >= 8 && /[.?!]["”]?$/.test(l)).length;
+  const roster_ = djRosterHits(t, roster), reasons = [];
+  if (roster_.length) reasons.push(`it has ${roster_.join(" and ")}`);
+  if (ids.length) reasons.push(`it has student record columns (${ids.slice(0, 3).join(", ")})`);
+  if (scores.length) reasons.push(`it has test score words (${scores.slice(0, 3).join(", ")})`);
+  if (records >= 3) reasons.push(`${records} lines look like a name followed by scores`);
+  const recRatio = lines.length ? records / lines.length : 0;
+  const block = roster_.length > 0 || (ids.length >= 1 && (records >= 3 || scores.length >= 1)) || (scores.length >= 2 && records >= 5);
+  const warn = !block && ((scores.length >= 2 && records >= 3) || records >= 5 && recRatio > 0.25 || (recRatio > 0.4 && prose < lines.length * 0.2 && records >= 3) || ids.length >= 2);
+  return { level: block ? "block" : warn ? "warn" : "ok", reasons };
+}
+// Just before content goes to an AI: a student's code or full name never goes, even in a story (first names alone can be characters).
+function djContentGuard(text, roster) {
+  const hits = djRosterHits(String(text || ""), roster);
+  if (hits.length) throw new Error(`This content has ${hits.join(" and ")} in it, so it wasn't sent to the AI. Remove that page or slide from the plan's content.`);
+  return true;
+}
+
 // One file in, its pieces out: [{ id, file, kind, where, text, title, standards }]
-async function djReadFile(file) {
+async function djReadFile(file, roster) {
   const name = file.name, ext = (name.split(".").pop() || "").toLowerCase(), buf = await file.arrayBuffer();
-  let parts, roadmap = null;
+  let parts, roadmap = null, raw = "";
   if (ext === "pdf") parts = await djReadPdf(buf);
   else if (ext === "pptx") parts = await djReadPptx(buf);
   else if (ext === "docx") parts = await djReadDocx(buf);
   else if (["txt", "md", "csv", "text"].includes(ext)) {
     const t = new TextDecoder().decode(buf);
+    raw = t.replace(/,/g, ", ").replace(/\t/g, " ");
     if (ext === "csv") roadmap = djReadRoadmapCsv(t);
     parts = roadmap ? roadmap.map(l => ({ where: `${l.date} · ${l.title}`, text: `${l.title}. ${l.activity || ""} Standards: ${l.standards.join(", ")}` })) : djReadText(t);
   } else if (["ppt", "doc"].includes(ext)) throw new Error(`${name}: save it as .${ext}x first (File › Save As), then add it again.`);
   else throw new Error(`${name}: Di-Jestor reads PDF, PowerPoint (.pptx), Word (.docx), text and roadmap CSV files.`);
-  return { name, kind: roadmap ? "roadmap" : ext === "pptx" ? "slides" : ext === "pdf" ? "pdf" : "text", roadmap, parts: djTidy(name, parts) };
+  const check = djStudentDataCheck(raw || parts.map(p => p.where + "\n" + p.text).join("\n"), roster);
+  return { name, kind: roadmap ? "roadmap" : ext === "pptx" ? "slides" : ext === "pdf" ? "pdf" : "text", roadmap, parts: djTidy(name, parts), check };
 }
-function djFromPaste(title, text) { return { name: title || "Pasted text", kind: "text", roadmap: null, parts: djTidy(title || "Pasted text", djReadText(text)) }; }
+function djFromPaste(title, text, roster) {
+  return { name: title || "Pasted text", kind: "text", roadmap: null, parts: djTidy(title || "Pasted text", djReadText(text)), check: djStudentDataCheck(text, roster) };
+}
 function djTidy(fileName, parts) {
   return parts.filter(p => p.text && p.text.replace(/\W/g, "").length > 12).slice(0, 600).map((p, i) => ({
     id: djHash(fileName + "|" + p.where + "|" + i), file: fileName, where: p.where, text: p.text.slice(0, 6000),
@@ -203,4 +257,4 @@ function djKeyWords(text, n = 6) {
 }
 const djExcerpt = (t, n = 320) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n).replace(/\s\S*$/, "") + "…" : s; };
 
-if (typeof module !== "undefined") module.exports = Object.assign(module.exports || {}, { djReadText, djFromPaste, djScore, djBestFits, djActivities, djKeyWords, djReadRoadmapCsv, djExcerpt, DJ_SKILL_WORDS });
+if (typeof module !== "undefined") module.exports = Object.assign(module.exports || {}, { djStudentDataCheck, djContentGuard, djReadText, djFromPaste, djScore, djBestFits, djActivities, djKeyWords, djReadRoadmapCsv, djExcerpt, DJ_SKILL_WORDS });

@@ -128,6 +128,28 @@ async def demo(p):
         ok("Slide" in fits or "Page" in fits or "Imagery" in fits, "needs: best fits name pages, slides or sections")
         ok("Activity:" in await pg.inner_text("main"), "needs: best fits show the content's activities")
 
+        # the safety check: student data isn't added; a first name in a story is fine
+        report, grades = tmp / "scores.csv", tmp / "quiz.txt"
+        report.write_text("Student Name,Student ID,Scale Score,Percentile\nGarcia, Ana,1002345,512,45\nLee, Bo,1002346,498,31\nKim, Jo,1002347,530,60\n")
+        grades.write_text("Reading quiz results\nTova Q. 8 10 80%\nBrix Z. 6 10 60%\nOdel Y. 9 10 90%\nKip X. 7 10 70%\nWren V. 10 10 100%\n")
+        await pg.click("[data-act=wback]")
+        await pg.set_input_files("#w-files", [str(report)])
+        await pg.wait_for_selector("text=looks like student data")
+        ok(await pg.locator(".files li").count() == 4 and "student record columns" in await pg.inner_text(".notice.bad"), "safety: a score report isn't added")
+        demo_school = json.loads((ROOT / "odin/demo/school.json").read_text())
+        st0 = demo_school["classes"][6]["students"][0]
+        await pg.click("details summary"); await pg.fill("#w-ptext", f"Roster note: {st0['name']} needs help.\nMore text here for the class."); await pg.click("[data-act=paste]")
+        ok(await pg.locator(".files li").count() == 4 and "full name" in await pg.inner_text(".notice.bad"), "safety: pasted text with a student's full name isn't added")
+        await pg.set_input_files("#w-files", [str(grades)])
+        await pg.wait_for_selector(".held")
+        ok(await pg.locator(".files li").count() == 4 and "name followed by scores" in await pg.inner_text(".held"), "safety: a list of names and scores waits for the teacher")
+        await pg.click("[data-act=wnext]")
+        ok("decide about the file" in await pg.inner_text(".notice.bad"), "safety: the plan can't go on until the teacher decides")
+        await pg.click("[data-act=heldno]")
+        ok(await pg.locator(".held").count() == 0 and await pg.locator(".files li").count() == 4, "safety: Don't add it leaves it out")
+        await pg.set_input_files("#w-files", [str(grades)]); await pg.wait_for_selector(".held"); await pg.click("[data-act=heldyes]")
+        ok(await pg.locator(".files li").count() == 5, "safety: It's curriculum adds it")
+
         # a linked model (stand-in AI) writes the days and a check
         fake_ai.start(8098)
         await pg.click("[data-act=home]"); await pg.click("[data-act=ai]")
@@ -136,16 +158,23 @@ async def demo(p):
         await pg.wait_for_selector("text=it works")
         await pg.click("[data-act=link]")
         await pg.click("[data-act=home]")
-        await make_plan(pg, "Mr. Thompson", ai="linked:0")
+        first = next(c for c in demo_school["classes"] if c["id"] == "3-113")["students"][0]["name"].split()[0]
+        story = tmp / "story.txt"
+        story.write_text(f"Lesson 9: The pond trip\n{first} ran to the pond and counted the ducks. Turn and talk: who is telling this story? The narrator says I.\n")
+        await make_plan(pg, "Mr. Thompson", files=[story], ai="linked:0")
         plan2 = await pg.evaluate("JSON.parse(localStorage.getItem('dijestor:demoPlans')).find(p => p.classId === '3-113')")
         steps = [s for d in plan2["days"] for b_ in d["blocks"] for pt in b_["parts"] for s in pt["steps"]]
         ok(sum("AI step one" in s for s in steps) >= 30 and plan2["writer"].startswith("Another service"), "ai: the linked model wrote every day's steps")
         await pg.click("[data-act=ckai][data-r=post][data-c='2']")
         await pg.wait_for_selector("text=New questions written")
-        demo_school = json.loads((ROOT / "odin/demo/school.json").read_text())
         names = [w for c in demo_school["classes"] for s in c["students"] for w in [s["code"]] + [x for x in re.split(r"[\s,.]+", s["name"]) if len(x) >= 3]]
         sent = json.dumps(json.loads(urllib.request.urlopen("http://127.0.0.1:8098/requests").read()))
-        ok(not any(re.search(rf"\b{re.escape(n)}\b", sent) for n in names), "ai: no student's name or code was sent to the AI")
+        reqs = json.loads(urllib.request.urlopen("http://127.0.0.1:8098/requests").read())
+        own = json.dumps([[re.split(r'\[\{"id"|curriculum content the class is learning', m["content"])[0] for m in r_["body"]["messages"]] for r_ in reqs])
+        ok(not any(re.search(rf"\b{re.escape(n)}\b", own) for n in names), "ai: Di-Jestor's own words carry no student's name or code")
+        full = [f"{s_['name'].split()[0]} {s_['name'].split()[-1]}" for c in demo_school["classes"] for s_ in c["students"]]
+        ok(not any(n in sent for n in full) and not any(re.search(rf"\b{re.escape(s_['code'])}\b", sent) for c in demo_school["classes"] for s_ in c["students"]), "ai: no student's code or full name was sent")
+        ok(f"{first} ran to the pond" in sent, "ai: a story whose character shares a student's first name is sent (no name check on content)")
         ok("Base the questions on this curriculum content" in sent, "ai: the checks are written from the content taught")
         ok(not errs, f"demo: no page errors {errs[:2]}")
     finally:
@@ -228,10 +257,16 @@ console.log(JSON.stringify(vm.runInContext('standards(C,{json.dumps(plan["subjec
         fake_ai.start(8097)
         call("api/ai/settings", {"provider": "custom", "url": "http://127.0.0.1:8097/v1", "model": "stand-in"}, cookie)
         await pg.reload(); await pg.wait_for_selector("text=New two-week plan")
-        await make_plan(pg, "Mr. Thompson", sample=False, files=[pp], ai="odin")
+        first = next(x for x in school["classes"] if x["id"] == "3-113")["students"][0]["name"].split()[0]
+        story = tmp / "story.txt"
+        story.write_text(f"Lesson 9: The pond trip\n{first} ran to the pond and counted the ducks. Turn and talk: who is telling this story?\n")
+        await make_plan(pg, "Mr. Thompson", sample=False, files=[pp, story], ai="odin")
         st, school, _ = call("api/school", cookie=cookie)
         p2 = next(x for x in school["classes"] if x["id"] == "3-113")["unitPlans"][0]["plan"]
-        ok(p2["writer"].startswith("Odin's AI") and any("AI step one" in s for d in p2["days"] for b_ in d["blocks"] for pt in b_["parts"] for s in pt["steps"]), "odin: Odin's AI wrote the days, through Odin's server")
+        ai_steps = sum("AI step one" in s for d in p2["days"] for b_ in d["blocks"] for pt in b_["parts"] for s in pt["steps"])
+        ok(p2["writer"].startswith("Odin's AI") and ai_steps >= 30, f"odin: Odin's AI wrote every day, through Odin's server ({ai_steps} parts)")
+        sent = json.dumps(json.loads(urllib.request.urlopen("http://127.0.0.1:8097/requests").read()))
+        ok(f"{first} ran to the pond" in sent, "odin: content with a student's first name (a story's character) went through Odin's server")
         # Odin Student never gets plans
         sys.path.insert(0, str(Path(os.environ.get("ODIN_REPO", ROOT.parents[1] / "project-cerabus"))))
         st, me, _ = call("api/student/me", cookie=cookie)

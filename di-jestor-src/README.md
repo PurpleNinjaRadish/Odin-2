@@ -46,8 +46,24 @@ OpenAI-style API. Several can be linked; pick one per plan. A key is kept only w
 Di-Jestor uses the AI chosen in Odin's AI settings, and Odin's server holds the key and makes the call.
 
 **The AI is told only** the grade, the subject, the skills and standards, the curriculum content the plan uses, and how
-many students need each skill. Never a student's name or code: Di-Jestor checks every request against the roster, and
-Odin's server checks again.
+many students need each skill. Each request has two parts. Di-Jestor's own words are checked against every student's name
+and code. The teacher's content is checked only for students' codes and full names, because stories have characters who
+can share a student's first name. Odin's server checks both again.
+
+## The student-data check
+
+Every file and every paste is checked before it is added: Di-Jestor takes curriculum, never student data.
+
+- **Not added:** a student's code or full name (first and last together, or "Last, First"); student record columns
+  (student ID, date of birth, guardian, ELL or ESE status...) with score words or lines of names and numbers; test score
+  columns (scale score, percentile, placement, i-Ready, FAST, Performance Matters...) with five or more lines of names
+  and numbers.
+- **Held for the teacher:** content that might be student data, such as a list of names with numbers. Odin shows why and
+  the teacher chooses **Don't add it** or **It's curriculum: add it**; the plan can't go on until they choose.
+- **Passes:** stories, slides, textbook pages, math problems and number tables, roadmaps (lines starting with dates).
+
+Odin's server refuses content with a student's code or full name, or with student ID or birth-date columns and lines of
+names and scores, before anything reaches the AI.
 
 ## Standalone and connected, from one build
 

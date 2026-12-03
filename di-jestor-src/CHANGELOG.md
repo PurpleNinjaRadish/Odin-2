@@ -14,9 +14,13 @@ The first version. Needs Odin 0.11.0 or newer when connected.
 - Checks: built in from Odin's question makers, or written by AI from the content taught; printed as Odin sheets; made as
   Odin sets with the plan, role, cycle, skill and standards, so DI-ana scans them and Odin scores them.
 - AI models: link several (local, free, paid or OpenAI-style), or use Odin's AI through Odin's server. Never told
-  anything about a student.
+  anything about a student. The teacher's content goes to the AI apart from Di-Jestor's own words: it is checked for
+  students' codes and full names, not first names (stories have characters).
+- The student-data check: each file and paste is checked before it's added. Student IDs, birth dates, test score columns,
+  lines of names and scores, or a student's code or full name keep it out; content that might be student data waits
+  for the teacher to choose.
 - Standalone demo on GitHub Pages and the copy Odin serves at `/di-jestor/`, built from the same source and the same copy
   of Odin's engine (`tools/sync_odin.py`, `build.py --server`).
 - Tests: the demo (sample unit and files of every kind, blocks and roles, PDF sheets, days taught, a linked stand-in AI,
-  nothing about students sent) and connected to Odin (plan saved, sets scored into the weekly focus and standards,
+  nothing about students sent, score reports and rosters kept out, a story with a student's first name sent) and connected to Odin (plan saved, sets scored into the weekly focus and standards,
   lessons marked taught, Odin's AI, nothing for Odin Student).

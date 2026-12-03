@@ -69,10 +69,14 @@
   // ---------- AI ----------
   const aiName = () => S.ai.use === "builtin" ? "Built in (no AI)" : S.ai.use === "odin" ? (S.odinAi && S.odinAi.provider ? `Odin's AI (${(AI_BY_ID[S.odinAi.provider] || {}).name || S.odinAi.provider}${S.odinAi.model ? ", " + S.odinAi.model : ""})` : "Odin's AI")
     : `${(AI_BY_ID[S.ai.provider] || {}).name || "AI"} · ${S.ai.model || (AI_BY_ID[S.ai.provider] || {}).model || ""}`;
-  async function askAI(prompt, roster) {
-    aiGuard([prompt.system, prompt.user], roster);   // never a student's name or code (Odin's server checks again)
-    if (S.ai.use === "odin") return (await api("api/ai/chat", { system: prompt.system, user: prompt.user, maxTokens: Math.min(4000, prompt.maxTokens || 2000) })).text;
-    return aiChat({ provider: S.ai.provider, url: S.ai.url, model: S.ai.model, key: S.aiKey }, prompt);
+  // Di-Jestor's own words never carry any student's name or code; the teacher's content (stories have characters) never
+  // carries a student's code or full name, and was checked for student data when it was added. Odin's server checks again.
+  const schoolRoster = () => S.data.classes.flatMap(c => c.students || []);
+  async function askAI(prompt) {
+    aiGuard(djAiTexts(prompt), schoolRoster());
+    djContentGuard(prompt.content, schoolRoster());
+    if (S.ai.use === "odin") return (await api("api/ai/chat", { system: prompt.system, user: prompt.user, content: prompt.content || "", maxTokens: Math.min(4000, prompt.maxTokens || 2000) })).text;
+    return aiChat({ provider: S.ai.provider, url: S.ai.url, model: S.ai.model, key: S.aiKey }, djAiJoin(prompt));
   }
 
   // ---------- the wizard: a new plan ----------
@@ -131,12 +135,14 @@
     } else if (W.step === 3) {
       const { needs } = wizNeeds(W);
       body = `<h2>Your content</h2>
-        <p class="muted small">Add the roadmap, slide shows, textbook pages and anything else for these two weeks. Files are read on this device and never uploaded.${S.ai.use !== "builtin" ? " Only the pieces the plan uses go to the AI you chose." : ""}</p>
+        <p class="muted small">Add the roadmap, slide shows, textbook pages and anything else for these two weeks. Files are read on this device and never uploaded. Each one is checked first: anything that looks like student data (scores, rosters, student IDs) isn't added.${S.ai.use !== "builtin" ? " Only the pieces the plan uses go to the AI you chose." : ""}</p>
         <div class="row"><label class="btn upl">Add files<input type="file" id="w-files" multiple accept=".pdf,.pptx,.docx,.txt,.md,.csv"></label>
           ${S.mode === "demo" ? `<button class="btn ghost" data-act="sample">Use the sample unit</button>` : ""}</div>
         <p class="small muted">PDF, PowerPoint (.pptx), Word (.docx), text, or a roadmap as CSV (date, title, standards).</p>
         <details><summary>Paste text instead</summary><div class="grid"><input id="w-ptitle" placeholder="Title (for example: Unit 3 teacher's guide)"><textarea id="w-ptext" rows="6" placeholder="Paste a lesson, a slide's notes or a textbook page"></textarea><button class="btn ghost sm" data-act="paste">Add this text</button></div></details>
         ${W.busyFile ? `<p class="notice">Reading ${esc(W.busyFile)}…</p>` : ""}
+        ${(W.held || []).map((f, i) => `<div class="notice bad held"><span><b>${esc(f.name)} might be student data:</b> ${esc(f.check.reasons.join("; "))}. Add it only if it is curriculum content (a lesson, a story, a worksheet), with no students' scores or names.</span>
+          <span class="row"><button class="btn ghost sm" data-act="heldno" data-i="${i}">Don't add it</button><button class="btn sm" data-act="heldyes" data-i="${i}">It's curriculum: add it</button></span></div>`).join("")}
         <ul class="files">${W.files.map((f, i) => `<li><b>${esc(f.name)}</b> <span class="muted small">${f.roadmap ? plural(f.roadmap.length, "roadmap lesson") : plural(f.parts.length, f.kind === "slides" ? "slide" : f.kind === "pdf" ? "page" : "piece")}</span> <button class="btn ghost sm" data-act="fdel" data-i="${i}">Remove</button></li>`).join("") || `<li class="muted">No content yet.</li>`}</ul>
         <h3>The roadmap for these two weeks</h3>
         ${needs.lessons.length ? `<ul class="lessons">${needs.lessons.map(l => `<li><span class="mono">${fmtDate(l.date)}</span> ${esc(l.title)} <span class="muted small">${esc(l.standards.join(", "))}</span></li>`).join("")}</ul>` : `<p class="muted small">No roadmap lessons in these two weeks${S.mode === "server" ? " in Odin" : ""}. Add a roadmap CSV, or Di-Jestor follows your content in order.</p>`}`;
@@ -203,15 +209,24 @@
       if (W.skillMin > wizMinutes(W) - 15) { W.err = "Skill time has to leave at least 15 minutes for the lesson."; return render(); }
       store.set("schedule:" + W.classId, W.schedule);
     }
+    if (W.step === 3 && (W.held || []).length) { W.err = "First decide about the file that might be student data."; return render(); }
     W.step++; render(); window.scrollTo({ top: 0 });
   }
   async function addFiles(list) {
     const W = S.wiz;
     for (const f of list) {
       W.busyFile = f.name; render();
-      try { W.files.push(await djReadFile(f)); } catch (e) { W.err = e.message || String(e); }
+      try { takeContent(await djReadFile(f, schoolRoster())); } catch (e) { W.err = e.message || String(e); }
     }
     W.busyFile = null; render();
+  }
+  // The safety check: content that looks like student data (scores, rosters, IDs) is never added; content that only
+  // might be waits for the teacher to say it really is curriculum.
+  function takeContent(file) {
+    const W = S.wiz, why = file.check.reasons.join("; ");
+    if (file.check.level === "block") { W.err = `${file.name} looks like student data, not curriculum content: ${why}. It wasn't added. Student data belongs in Odin on the school's server, never in a plan or an AI.`; return; }
+    if (file.check.level === "warn") { W.held = W.held || []; W.held.push(file); return; }
+    W.files.push(file);
   }
   async function makePlan() {
     const W = S.wiz; readWizard(); W.err = "";
@@ -224,8 +239,8 @@
         plan.writer = aiName();
         for (const d of plan.days) {
           S.busy = `The AI is writing day ${d.n} of ${plan.days.length}…`; render();
-          try { djAiMergeDay(d, await askAI(djAiDayPrompt(plan, d, djNeedsText(plan)), c.students)); }
-          catch (e) { warn.push(`Day ${d.n}: ${e.message}`); if (/never told anything about a student|key|reach|address/i.test(e.message)) break; }
+          try { djAiMergeDay(d, await askAI(djAiDayPrompt(plan, d, djNeedsText(plan)))); }
+          catch (e) { warn.push(`Day ${d.n}: ${e.message}`); if (/never told anything about a student|wasn't sent to the AI|key|reach|address/i.test(e.message)) break; }
         }
       }
       S.busy = "Making the checks…"; render();
@@ -281,7 +296,7 @@
     S.busy = "The AI is writing the questions…"; render();
     try {
       const pr = djAiCheckPrompt(P, role, cy), passage = P.subject === "reading" && ["LIT", "INF", "AG"].includes(P.checkSkill);
-      const out = aiParseQuestions(await askAI(pr, c.students), { choices: 4, passage });
+      const out = aiParseQuestions(await askAI(pr), { choices: 4, passage });
       const code = (P.standards.find(s => s.skill === P.checkSkill) || {}).code || "";
       P.checks[i] = Object.assign({}, P.checks[i], { items: out.items.map(it => Object.assign(it, { code, hint: role === "practice" ? it.hint : "" })), passage: out.passage, writer: aiName(), setId: null, demoSet: null });
       await savePlan(P); S.editCheck = `${cy}${role}`;
@@ -437,8 +452,10 @@
     else if (a === "schdel") W.schedule.splice(+t.dataset.i, 1);
     else if (a === "offadd") { const v = $("#w-off").value; if (v && !W.off.includes(v)) W.off.push(v); }
     else if (a === "offdel") W.off = W.off.filter(d => d !== t.dataset.d);
-    else if (a === "sample") { DJ_SAMPLES.filter(s => s.subject === W.subject).forEach(s => { if (!W.files.some(f => f.name === s.name)) W.files.push(Object.assign(djFromPaste(s.name, s.text), { kind: "slides" })); }); }
-    else if (a === "paste") { const tx = $("#w-ptext").value; if (tx.trim()) W.files.push(djFromPaste($("#w-ptitle").value.trim() || "Pasted text", tx)); }
+    else if (a === "sample") { DJ_SAMPLES.filter(s => s.subject === W.subject).forEach(s => { if (!W.files.some(f => f.name === s.name)) W.files.push(Object.assign(djFromPaste(s.name, s.text, schoolRoster()), { kind: "slides" })); }); }
+    else if (a === "paste") { const tx = $("#w-ptext").value; if (tx.trim()) takeContent(djFromPaste($("#w-ptitle").value.trim() || "Pasted text", tx, schoolRoster())); }
+    else if (a === "heldyes") W.files.push(W.held.splice(+t.dataset.i, 1)[0]);
+    else if (a === "heldno") W.held.splice(+t.dataset.i, 1);
     else if (a === "fdel") W.files.splice(+t.dataset.i, 1);
     else if (a === "make") return makePlan();
     else if (a === "open") { S.plan = S.plans.find(p => p.id === t.dataset.id); S.view = "plan"; S.msg = null; }

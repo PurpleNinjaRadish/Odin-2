@@ -252,12 +252,13 @@ function djCheckTitle(plan, role, cycle) {
 function djAiCheckPrompt(plan, role, cycle) {
   const days = plan.days.filter(d => d.cycle === cycle), pieces = days.map(d => plan.pieces.find(p => p.id === d.piece)).filter(Boolean);
   const skill = djSkillName(plan.subject, plan.checkSkill), passage = plan.subject === "reading" && ["LIT", "INF", "AG"].includes(plan.checkSkill);
-  const topic = [...new Set(days.flatMap(d => d.lessonTitles))].join("; ").slice(0, 200) || (pieces[0] || {}).title || skill;
+  const topic = [...new Set(days.flatMap(d => d.lessonTitles))].join("; ").slice(0, 200) || "the unit's content below";
   const pr = aiPromptQuestions({ subject: plan.subject, band: Math.max(0, Math.min(5, plan.grade | 0)), skill, topic, n: role === "practice" ? 8 : 6, choices: 4, kind: role === "practice" ? "practice" : "test", passage });
-  const excerpt = pieces.map(p => djExcerpt(p.text, 700)).join("\n---\n").slice(0, 2400);
+  const excerpt = pieces.map(p => djExcerpt(p.text, 900)).join("\n---\n").slice(0, 5000);
   const stds = plan.standards.filter(s => s.skill === plan.checkSkill).map(s => `${s.code} (${s.label})`).join("; ");
   pr.user += `\n${role === "pre" ? "This is a pre-check, before the lessons" : role === "post" ? "This is a post-check, after the lessons: ask about the same skill as the pre-check with new questions" : "This is a practice sheet during the lessons"}.`
-    + (stds ? `\nStandards: ${stds}.` : "") + (excerpt ? `\nBase the questions on this curriculum content the class is learning (use its topics and words, not its exact questions):\n${excerpt}` : "");
+    + (stds ? `\nStandards: ${stds}.` : "") + (excerpt ? `\nBase the questions on this curriculum content the class is learning (use its topics and words, not its exact questions):\n${DJ_CONTENT}` : "");
+  pr.content = excerpt;
   return pr;
 }
 
@@ -272,13 +273,16 @@ function djAiDayPrompt(plan, day, needsText) {
     `Plan day ${day.n} of a two-week ${plan.subject} unit for a ${grade} class. ${day.role === "pre" ? "Today starts with activating prior knowledge, then a pre-check." : day.role === "post" ? "Today has the post-check." : ""}`,
     `Today's lesson: ${day.lessonTitles.join("; ") || "continue the unit"}.`,
     `Class needs (counts only): ${needsText}.`,
-    "Here are today's parts, with minutes (keep every id and the minutes). Rewrite each part's steps so a teacher can follow them without preparing: short numbered actions, what to say, what students do, and which part of the content to use. Use the content below: its activities, examples and words. In skill-time parts, keep each group's activity on its skill, using today's content.",
-    JSON.stringify(parts.map(p => ({ id: p.id, kind: DJ_KIND[p.kind].label, minutes: p.min, title: p.title, steps: p.steps, groups: (p.groups || []).map(g => ({ skill: g.name, students: g.codes.length, format: g.format })) }))),
-    "Content:", pieces.map(p => `[${p.where} of ${p.file}] ${djExcerpt(p.text, 900)}`).join("\n").slice(0, 4200),
+    "Below are today's parts, with minutes (keep every id and the minutes), then the content. Rewrite each part's steps so a teacher can follow them without preparing: short numbered actions, what to say, what students do, and which part of the content to use. Use the content: its activities, examples and words. In skill-time parts, keep each group's activity on its skill, using today's content.",
     "Reply with JSON in exactly this shape:",
-    '{"parts": [{"id": "...", "title": "...", "steps": ["...", "..."], "say": "one sentence the teacher can say", "materials": ["..."], "groups": [{"skill": "...", "steps": ["..."]}]}]}'
+    '{"parts": [{"id": "...", "title": "...", "steps": ["...", "..."], "say": "one sentence the teacher can say", "materials": ["..."], "groups": [{"skill": "...", "steps": ["..."]}]}]}',
+    DJ_CONTENT
   ];
-  return { system: AI_SYSTEM.replace("classroom materials", "lesson plans and classroom materials"), user: lines.join("\n").slice(0, 7800), maxTokens: 3000 };
+  // The parts (their titles and steps quote the content) and the teacher's content go separately: checked for students'
+  // codes and full names, not every name (stories have characters).
+  const partsJson = JSON.stringify(parts.map(p => ({ id: p.id, kind: DJ_KIND[p.kind].label, minutes: p.min, title: p.title, steps: p.steps, groups: (p.groups || []).map(g => ({ skill: g.name, students: g.codes.length, format: g.format })) })));
+  return { system: AI_SYSTEM.replace("classroom materials", "lesson plans and classroom materials"), user: lines.join("\n").slice(0, 7800),
+    content: (partsJson + "\nContent:\n" + pieces.map(p => `[${p.where} of ${p.file}] ${djExcerpt(p.text, 900)}`).join("\n")).slice(0, 6000), maxTokens: 3000 };
 }
 function djAiMergeDay(day, text) {
   const j = aiJSON(text), byId = {};
@@ -301,8 +305,12 @@ function djAiMergeDay(day, text) {
 function djNeedsText(plan) {
   return plan.focus.map(g => `${g.codes.length} students: primary need ${g.name.toLowerCase()} (${g.format === "whole" ? "whole class" : g.format === "small" ? "small group" : "one-on-one"})`).join("; ") || "most students at grade level";
 }
-// Every text that goes to an AI is checked against the roster first (Odin's aiGuard; Odin's server checks again).
+// The AI's request in two parts: Di-Jestor's own words (system, user), checked against every student name and code with
+// Odin's aiGuard, and the teacher's content, checked only for students' codes and full names (djContentGuard). The content
+// takes the place of DJ_CONTENT in user. Odin's server checks both again.
+const DJ_CONTENT = "[[CONTENT]]";
 function djAiTexts(prompt) { return [prompt.system, prompt.user]; }
+function djAiJoin(prompt) { return Object.assign({}, prompt, { user: prompt.user.split(DJ_CONTENT).join(prompt.content || ""), content: undefined }); }
 
 // ---------- post-check lock: open after 2 or 3 lessons of the cycle are marked taught ----------
 function djPostReady(plan, cycle) {
@@ -312,4 +320,4 @@ function djPostReady(plan, cycle) {
   return { ready: done >= plan.postAfter || post.done, done, need: plan.postAfter, preDone: !!(pre && pre.done) };
 }
 
-if (typeof module !== "undefined") module.exports = Object.assign(module.exports || {}, { djMakePlan, djNeeds, djSchoolDays, djBlocks, djBuiltInCheck, djCheckSkill, djPostReady, djAiDayPrompt, djAiMergeDay, djAiCheckPrompt, djNeedsText, djSubjectMinutes, DJ_KIND });
+if (typeof module !== "undefined") module.exports = Object.assign(module.exports || {}, { djMakePlan, djNeeds, djSchoolDays, djBlocks, djBuiltInCheck, djCheckSkill, djPostReady, djAiDayPrompt, djAiMergeDay, djAiCheckPrompt, djAiJoin, djNeedsText, djSubjectMinutes, DJ_KIND });
