@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 SOURCE = json.loads((ROOT / "odin/SOURCE.json").read_text(encoding="utf-8"))
 ENGINE = ["engine.js", "sheets_math.js", "sheets_reading.js", "sheets_passages.js", "sheets.js", "pdf.js", "sheets_pdf.js", "ai.js"]
-OURS = ["content.js", "planner.js", "samples.js", "app.js"]
+OURS = ["content.js", "roadmap.js", "planner.js", "samples.js", "app.js"]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 read = lambda p: p.read_text(encoding="utf-8")
 

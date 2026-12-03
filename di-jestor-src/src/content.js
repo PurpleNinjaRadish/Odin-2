@@ -184,7 +184,9 @@ async function djReadFile(file, roster) {
   } else if (["ppt", "doc"].includes(ext)) throw new Error(`${name}: save it as .${ext}x first (File › Save As), then add it again.`);
   else throw new Error(`${name}: Di-Jestor reads PDF, PowerPoint (.pptx), Word (.docx), text and roadmap CSV files.`);
   const check = djStudentDataCheck(raw || parts.map(p => p.where + "\n" + p.text).join("\n"), roster);
-  return { name, kind: roadmap ? "roadmap" : ext === "pptx" ? "slides" : ext === "pdf" ? "pdf" : "text", roadmap, parts: djTidy(name, parts), check };
+  // an instructional roadmap (a day-by-day framework): read what is taught each day
+  const roadmapDoc = !roadmap && typeof djParseRoadmap === "function" ? djParseRoadmap(parts) : null;
+  return { name, kind: roadmap || roadmapDoc ? "roadmap" : ext === "pptx" ? "slides" : ext === "pdf" ? "pdf" : "text", roadmap, roadmapDoc, parts: djTidy(name, parts), check };
 }
 function djFromPaste(title, text, roster) {
   return { name: title || "Pasted text", kind: "text", roadmap: null, parts: djTidy(title || "Pasted text", djReadText(text)), check: djStudentDataCheck(text, roster) };

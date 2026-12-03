@@ -67,6 +67,90 @@ async def make_plan(pg, teacher, subject="reading", sample=True, files=(), ai=No
     await pg.wait_for_selector("text=Week 2", timeout=60000)
 
 
+
+ROADMAP_HTML = """<style>@page{size:letter;margin:12mm} body{font:10pt sans-serif} .pg{page-break-after:always} table{border-collapse:collapse;width:100%} td{border:1px solid #999;vertical-align:top;padding:3px}</style>
+<div class="pg"><div>Sample District Instructional Roadmap</div><div>Department / Subject Area:</div><div>Elementary English Language Arts/Reading</div>
+<div>Grade Level / Course:</div><div>4</div><div>Pacing Window:</div><div>09/14/2026 - 09/25/2026</div><div>Unit 2, Text Set 1</div>
+<div>Essential Question(s): How do living things survive in the ocean?</div><div>Primary Core Resource:</div><div>Sample Reading Series (TE)</div>
+<div>I. Florida Academic Standards/Benchmark</div><div>FOUNDATIONS</div><div>ELA.4.F.1.3: Use knowledge of grade-level phonics and word-analysis skills to decode words.</div>
+<div>Week 1</div><div>Long o</div><div>Week 2</div><div>Long u</div><div>READING and VOCABULARY</div>
+<div>ELA.4.R.2.1: Explain how text features contribute to the meaning of texts. Grade 4 Benchmark Planning Card ✓ Text Features: Captions and Maps</div>
+<div>ELA.4.R.2.2: Identify the central idea and explain how relevant details support it. Grade 4 Benchmark Planning Card ✓ Central Idea and Details</div>
+<div>ELA.4.V.1.3: Use context clues to determine the meaning of unknown words. Grade 4 Benchmark Planning Card ✓ Context Clues</div>
+<div>COMMUNICATING THROUGH WRITING</div><div>ELA.4.C.3.1: Follow the rules of standard English grammar. Conventions Chart</div><div>Week 1 Nouns</div><div>Week 2 Plural Nouns</div></div>
+<div class="pg"><div>II. Essential Vocabulary</div><div>ELA.4.R.2.1: Explain how text features contribute to the meaning of texts.</div></div>
+<div class="pg"><div>IV. Reading Instructional Framework</div><div>Timeframe</div><div>10 instructional days</div><div>(09/14/2026-09/25/2026)</div>
+<table><tr><td><div>Days 1 - 3</div><div>Shared Read</div><div>“Life in the Kelp Forest”</div><div>T10 - T25</div></td>
+<td><div>Days 4 - 8</div><div>Anchor Text</div><div>Coral Reefs</div><div>Instructional PPT</div><div>T30 - T45</div></td>
+<td><div>Day 9 - 10</div><div>• Integrate</div><div>• Assessment</div></td></tr>
+<tr><td><div>PREREADING:</div><div>• Introduce the Concept/Topic</div><div>• Build Knowledge &amp; Critical Vocabulary</div><div>READ: purpose is to gain a general</div><div>understanding of the text</div><div>• Summarize</div>
+<div>REREAD: purpose is to focus on the</div><div>author’s craft and structure</div><div>• Context Clues</div><div>T14 - T15</div><div>RWC p. 12</div><div>• Text Features: Captions and Maps</div><div>T16 - T17</div><div>RWC p. 14</div></td>
+<td><div>PREREADING:</div><div>• Introduce the Concept/Topic</div><div>• Anchor Text PPT Slides 3 - 5</div><div>READ: purpose is to gain a general</div><div>understanding of the text</div><div>• Summarize</div><div>• Anchor Text PPT Slides 6 - 7</div>
+<div>REREAD: purpose is to focus on the</div><div>author’s craft and structure</div><div>• Central Idea and Details</div><div>Anchor Text PPT Slides 8 - 10</div><div>RWC p. 22</div><div>• Text Features: Captions and Maps</div><div>Anchor Text PPT Slides 11 - 12</div><div>• Context Clues</div><div>Anchor Text PPT Slides 13 - 14</div></td>
+<td><div>COMPARATIVE READING</div><div>How did the authors of “Life in the Kelp Forest” and Coral Reefs present information?</div><div>• Anchor Text PPT Slides 15 - 16</div></td></tr>
+<tr><td><div>Assessment</div><div>Student Desired Outcome:</div><div>T20 _ How do captions help a reader?</div><div>T20 - T21</div></td>
+<td><div>Student Desired Outcome:</div><div>RWC p. 24</div></td><td><div>Unit 2, Text Set 1 Progress Monitoring Assessment</div></td></tr></table></div>
+<div class="pg"><div>IV. Writing Instructional Framework</div><div>Week 1: Build the Foundation for Writing</div><div>• Analyze the prompt</div><div>Week 2: Plan and Draft</div><div>• Plan</div>
+<div>Grammar:</div><div>Week 1: Nouns</div><div>T200 - T201</div><div>Week 2: Plural Nouns</div><div>T202 - T203</div><div>Spelling:</div><div>Week 1: Long o</div><div>T210 - T211</div><div>Week 2: Long u</div><div>T212 - T213</div></div>"""
+TE_HTML = """<style>.pg{page-break-after:always;font:11pt serif}</style>""" + "".join(f'<div class="pg"><p>Teacher edition lesson page. Model the skill with the kelp forest text. Partner activity: point to the caption and explain what it adds.</p><p>T{n}</p></div>' for n in range(10, 22))
+
+
+async def roadmap_files(b, tmp):
+    pg = await b.new_page()
+    await pg.set_content(ROADMAP_HTML); (tmp / "roadmap.pdf").write_bytes(await pg.pdf(format="Letter"))
+    await pg.set_content(TE_HTML); (tmp / "te.pdf").write_bytes(await pg.pdf(format="Letter"))
+    await pg.close()
+    slide = lambda t, b_: f'<p:sld xmlns:a="a" xmlns:p="p"><p:txBody><a:p><a:r><a:t>{t}</a:t></a:r></a:p><a:p><a:r><a:t>{b_}</a:t></a:r></a:p></p:txBody></p:sld>'
+    with zipfile.ZipFile(tmp / "Coral Reefs PPT.pptx", "w", zipfile.ZIP_DEFLATED) as z:
+        for n in range(1, 17):
+            z.writestr(f"ppt/slides/slide{n}.xml", slide(f"Coral Reefs {n}", f"Slide {n}: reefs are built by tiny animals called polyps."))
+    return tmp / "roadmap.pdf", tmp / "te.pdf", tmp / "Coral Reefs PPT.pptx"
+
+
+async def roadmap_test(b, base):
+    """A roadmap PDF in a district's layout (columns of days, PREREADING / READ / REREAD, pages and slides): the plan
+    follows it day by day, with the slides and teacher's edition pages it names."""
+    pg = await b.new_page(viewport={"width": 1200, "height": 900})
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    tmp = Path(tempfile.mkdtemp())
+    rmp, te, ppt = await roadmap_files(b, tmp)
+    await pg.goto(base)
+    await pg.wait_for_selector("text=New two-week plan")
+    await pg.click("[data-act=new]"); await pg.click("[data-act=wclass]:has-text('Ms. Nguyen')"); await pg.click("[data-act=wnext]"); await pg.click("[data-act=wnext]")
+    await pg.set_input_files("#w-files", [str(rmp), str(te), str(ppt)])
+    await pg.wait_for_function("() => document.querySelectorAll('.files li').length === 3", timeout=30000)
+    rd = await pg.inner_text(".rmread")
+    ok("Unit 2, Text Set 1" in rd and "10 instructional days" in rd and "How do living things survive in the ocean?" in rd, "roadmap: the unit, its days and the essential question are read")
+    ok("Day 1 · Life in the Kelp Forest: Prereading" in rd and "Day 2 · Life in the Kelp Forest: Context Clues ELA.4.V.1.3 (TE T14-T15, RWC p. 12)" in rd, f"roadmap: the shared read's days, each skill with its standard and pages ({rd[:400]!r})")
+    ok("Day 6 · Coral Reefs: Central Idea and Details ELA.4.R.2.2 (RWC p. 22, slides 8-10)" in rd, "roadmap: each reread skill of the anchor text gets its day, standard, page and slides")
+    ok("Day 10 · Integrate and Assessment: Unit 2, Text Set 1 Progress Monitoring Assessment" in rd and "Day 9 · Integrate and Assessment: Comparative reading" in rd, "roadmap: comparative reading, then the assessment")
+    ok("Week 1: phonics Long o · grammar Nouns · spelling Long o · writing: Build the Foundation for Writing" in rd, "roadmap: each week's phonics, grammar, spelling and writing")
+    ok("Mon, Sep 14" in await pg.inner_text("main") or "Sep 14" in (await pg.inner_text(".notice")), "roadmap: the plan moves to the roadmap's first day")
+    await pg.click("[data-act=wnext]"); await pg.click("[data-act=wnext]"); await pg.click("[data-act=make]")
+    await pg.wait_for_selector("text=Week 2", timeout=60000)
+    plan = await pg.evaluate("JSON.parse(localStorage.getItem('dijestor:demoPlans')).find(p => p.classId === '4-201')")
+    days = plan["days"]
+    ok(len(days) == 10 and days[0]["date"] == "2026-09-14" and days[-1]["date"] == "2026-09-25", "roadmap: ten plan days on the roadmap's dates")
+    ok([d["roadmap"]["day"] for d in days] == list(range(1, 11)), "roadmap: plan day n is roadmap day n")
+    parts = lambda d: [pt for b_ in d["blocks"] for pt in b_["parts"] if not pt.get("cont")]
+    names = lambda d, kind=None: {pc for pt in parts(d) for pc in pt.get("pieces", [])}
+    piece_where = {p["id"]: p["where"] for p in plan["pieces"]}
+    wh = lambda d: sorted(piece_where.get(x, "") for x in names(d))
+    ok(wh(days[5]) == ["Slide 10", "Slide 8", "Slide 9"], f"roadmap: day 6 shows slides 8-10 of the Coral Reefs deck ({wh(days[5])})")
+    ok({"Page 5", "Page 6"} <= set(wh(days[0])) or {"Page 5", "Page 6"} <= set(wh(days[1])) or any(w in ("Page 5", "Page 6") for d in days[:3] for w in wh(d)), f"roadmap: teacher's edition pages T14-T15 are found by their page labels ({[wh(d) for d in days[:3]]})")
+    steps = " ".join(s for pt in parts(days[0]) for s in pt["steps"])
+    ok("How do living things survive in the ocean?" in steps, "roadmap: day 1 asks the essential question")
+    ok(any("RWC p. 22" in s for pt in parts(days[5]) for s in pt["steps"]), "roadmap: a reread day ends with its workbook page")
+    ok(any(pt["kind"] == "assess" for pt in parts(days[9])), "roadmap: the last day gives the roadmap's assessment")
+    k1 = next(c for c in plan["checks"] if c["cycle"] == 1 and c["role"] == "post")
+    ok(set(k1["standards"]) <= {"ELA.4.R.2.1", "ELA.4.R.2.2", "ELA.4.V.1.3"} and k1["standards"], f"roadmap: the checks are tagged with standards the cycle teaches ({k1['standards']})")
+    await pg.click("button[data-act=today] >> nth=0"); await pg.click("[data-act=day][data-i='5']")
+    t = await pg.inner_text(".rmday")
+    ok("Roadmap day 6" in t and "Central Idea and Details" in t and "slides 8-10" in t and "spelling Long u" in t, "roadmap: Today shows the roadmap's day, its pages and slides, and the week's spelling")
+    ok(not errs, f"roadmap: no page errors {errs[:2]}")
+    await pg.close()
+
 async def demo(p):
     b = await p.chromium.launch()
     ctx = await b.new_context(viewport={"width": 1200, "height": 900}, accept_downloads=True)
@@ -177,6 +261,7 @@ async def demo(p):
         ok(f"{first} ran to the pond" in sent, "ai: a story whose character shares a student's first name is sent (no name check on content)")
         ok("Base the questions on this curriculum content" in sent, "ai: the checks are written from the content taught")
         ok(not errs, f"demo: no page errors {errs[:2]}")
+        await roadmap_test(b, "http://127.0.0.1:8077/")
     finally:
         srv.terminate()
         await b.close()

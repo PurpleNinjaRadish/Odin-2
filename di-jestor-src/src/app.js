@@ -92,7 +92,8 @@
     return W.schedule;
   }
   const wizMinutes = W => W.minutes[W.subject] || djSubjectMinutes(wizSchedule(W), W.subject) || 60;
-  const wizPieces = W => W.files.flatMap(f => f.parts);
+  const wizPieces = W => W.files.filter(f => !f.roadmapDoc).flatMap(f => f.parts);
+  const wizRoadmap = W => (W.files.find(f => f.roadmapDoc) || {}).roadmapDoc || null;
   function wizNeeds(W) {
     const c = cls(W.classId), extra = W.files.filter(f => f.roadmap).flatMap(f => f.roadmap);
     const copy = extra.length ? Object.assign({}, c, { roadmap: Object.assign({}, c.roadmap, { [W.subject]: { name: "Uploaded roadmap", lessons: ((c.roadmap || {})[W.subject] || { lessons: [] }).lessons.concat(extra) } }) }) : c;
@@ -143,13 +144,14 @@
         ${W.busyFile ? `<p class="notice">Reading ${esc(W.busyFile)}…</p>` : ""}
         ${(W.held || []).map((f, i) => `<div class="notice bad held"><span><b>${esc(f.name)} might be student data:</b> ${esc(f.check.reasons.join("; "))}. Add it only if it is curriculum content (a lesson, a story, a worksheet), with no students' scores or names.</span>
           <span class="row"><button class="btn ghost sm" data-act="heldno" data-i="${i}">Don't add it</button><button class="btn sm" data-act="heldyes" data-i="${i}">It's curriculum: add it</button></span></div>`).join("")}
-        <ul class="files">${W.files.map((f, i) => `<li><b>${esc(f.name)}</b> <span class="muted small">${f.roadmap ? plural(f.roadmap.length, "roadmap lesson") : plural(f.parts.length, f.kind === "slides" ? "slide" : f.kind === "pdf" ? "page" : "piece")}</span> <button class="btn ghost sm" data-act="fdel" data-i="${i}">Remove</button></li>`).join("") || `<li class="muted">No content yet.</li>`}</ul>
-        <h3>The roadmap for these two weeks</h3>
+        <ul class="files">${W.files.map((f, i) => `<li><b>${esc(f.name)}</b> <span class="muted small">${f.roadmapDoc ? `roadmap · ${plural(f.roadmapDoc.days, "day")}` : f.roadmap ? plural(f.roadmap.length, "roadmap lesson") : plural(f.parts.length, f.kind === "slides" ? "slide" : f.kind === "pdf" ? "page" : "piece")}</span> <button class="btn ghost sm" data-act="fdel" data-i="${i}">Remove</button></li>`).join("") || `<li class="muted">No content yet.</li>`}</ul>
+        ${wizRoadmap(W) ? viewRoadmapRead(wizRoadmap(W)) : ""}
+        <h3>${wizRoadmap(W) ? "Odin's roadmap lessons (marked taught when a day is)" : "The roadmap for these two weeks"}</h3>
         ${needs.lessons.length ? `<ul class="lessons">${needs.lessons.map(l => `<li><span class="mono">${fmtDate(l.date)}</span> ${esc(l.title)} <span class="muted small">${esc(l.standards.join(", "))}</span></li>`).join("")}</ul>` : `<p class="muted small">No roadmap lessons in these two weeks${S.mode === "server" ? " in Odin" : ""}. Add a roadmap CSV, or Di-Jestor follows your content in order.</p>`}`;
     } else if (W.step === 4) {
       const { c, needs } = wizNeeds(W), pieces = wizPieces(W);
       if (!W.focus) W.focus = [...needs.groups].sort((a, b) => b.n - a.n).slice(0, 3).map(g => g.skill);
-      if (!W.checkSkill) W.checkSkill = djCheckSkill(needs, W.subject);
+      if (!W.checkSkill && !wizRoadmap(W)) W.checkSkill = djCheckSkill(needs, W.subject);
       const ladder = ladderFor(W.subject, c.grade);
       body = `<h2>What the class needs</h2>
         <p class="muted small">From Odin: each student's primary need (focus of interventions) this week. Pick the skills for skill time; Odin's sheets cover each student's own focus.</p>
@@ -158,9 +160,9 @@
           <span class="small names">${g.codes.map(k => esc(who(c, k))).join(", ")}</span></span></label>`).join("") || `<p class="muted">Every student is at grade level or has met their skill.</p>`}
           ${needs.atGrade.length ? `<p class="small muted">${plural(needs.atGrade.length, "student")} at grade level or met: enrichment during skill time.</p>` : ""}</div>
         <label class="field">The skill the pre-check and post-check measure
-          <select id="w-checkskill">${ladder.map(r => `<option value="${r.id}" ${W.checkSkill === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
+          <select id="w-checkskill">${wizRoadmap(W) ? `<option value="" ${!W.checkSkill ? "selected" : ""}>Each cycle's skill, from the roadmap</option>` : ""}${ladder.map(r => `<option value="${r.id}" ${W.checkSkill === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
         <h3>Best fits in your content</h3>
-        ${pieces.length ? [...new Set([W.checkSkill].concat(W.focus))].map(sk => {
+        ${pieces.length ? [...new Set([W.checkSkill].concat(W.focus))].filter(Boolean).map(sk => {
           const fits = djBestFits(pieces, { skill: sk, standards: needs.standards.filter(s => s.skill === sk).map(s => s.code), words: needs.lessons.map(l => l.title).join(" ") }, 8).filter(x => x.why.some(w => /^(about|names) /.test(w))).slice(0, 3);
           return `<div class="fit"><b>${esc(djSkillName(W.subject, sk))}</b>${fits.length ? `<ol>${fits.map(x => `<li><b>${esc(x.p.where)}</b> · ${esc(x.p.file)} <span class="muted small">(${esc(x.why.join("; "))})</span>${djActivities(x.p).slice(0, 1).map(a => `<div class="small act">Activity: ${esc(a)}</div>`).join("")}</li>`).join("")}</ol>` : `<p class="small muted">Nothing in your content is clearly about this skill: the plan uses Odin's activities for it.</p>`}</div>`;
         }).join("") : `<p class="muted small">Add content in step 3 to see which pages, slides and activities fit best.</p>`}`;
@@ -176,6 +178,15 @@
       <div class="row nav">${W.step > 1 ? `<button class="btn ghost" data-act="wback">Back</button>` : `<button class="btn ghost" data-act="home">Cancel</button>`}
       ${W.step < 5 ? `<button class="btn" data-act="wnext">Next</button>` : ""}</div></section>`;
   }
+  // What Di-Jestor read from a roadmap: the text and the steps and skills of each day, with their pages and slides.
+  function viewRoadmapRead(rm) {
+    const days = djRoadmapDays(rm), wk = Object.entries(rm.weeks);
+    return `<div class="rmread"><h3>Read from the roadmap: ${esc(rm.unit || "the unit")}</h3>
+      <p class="small">${rm.pacing ? `${fmtDate(rm.pacing.start)} to ${fmtDate(rm.pacing.end)} · ` : ""}${plural(rm.days, "instructional day")}${rm.essentialQuestion ? ` · Essential question: ${esc(rm.essentialQuestion)}` : ""}</p>
+      <ol class="rmdays">${days.map(d => `<li><b>Day ${d.day}</b> · ${esc(d.seg.title || d.seg.kind)}: ${d.items.map(it => `${esc(it.label)}${it.standard ? ` <span class="mono small">${esc(it.standard)}</span>` : ""}${djRefText(it.refs || {}) ? ` <span class="muted small">(${esc(djRefText(it.refs))})</span>` : ""}`).join("; ")}${d.outcome ? ` <span class="small">· outcome: ${esc(d.outcome.text)}</span>` : ""}</li>`).join("")}</ol>
+      ${wk.length ? `<p class="small">${wk.map(([n, w]) => `<b>Week ${n}:</b> ${esc([w.foundations.length ? "phonics " + w.foundations.map(x => x.name).join(", ") : "", w.grammar.length ? "grammar " + w.grammar.map(x => x.name).join(", ") : "", w.spelling.length ? "spelling " + w.spelling.map(x => x.name).join(", ") : "", w.writing ? "writing: " + w.writing.title : ""].filter(Boolean).join(" · "))}`).join("<br>")}</p>` : ""}
+      <p class="small muted">Add the slide shows and teacher's edition pages it names: each day uses the slides and pages listed for it.</p></div>`;
+  }
   function aiOptions() {
     const o = [`<option value="builtin" ${S.ai.use === "builtin" ? "selected" : ""}>Built in (no AI)</option>`];
     if (S.mode === "server") o.push(`<option value="odin" ${S.ai.use === "odin" ? "selected" : ""}>${esc(S.odinAi && S.odinAi.provider ? "Odin's AI · " + ((AI_BY_ID[S.odinAi.provider] || {}).name || S.odinAi.provider) : "Odin's AI (set it in Odin)")}</option>`);
@@ -189,7 +200,7 @@
     if (v("w-start")) W.start = v("w-start");
     if (v("w-skillmin") != null) W.skillMin = +v("w-skillmin");
     if (v("w-post")) W.postAfter = +v("w-post");
-    if (v("w-checkskill")) W.checkSkill = v("w-checkskill");
+    if (v("w-checkskill") != null) W.checkSkill = v("w-checkskill");
     document.querySelectorAll("[data-sch]").forEach(e => { W.schedule[+e.dataset.sch][e.dataset.k] = e.value; });
     document.querySelectorAll("[data-min]").forEach(e => { const n = +e.value; if (n > 0) W.minutes[e.dataset.min] = n; });
     if (v("w-ai")) setAi(v("w-ai"));
@@ -227,13 +238,22 @@
     if (file.check.level === "block") { W.err = `${file.name} looks like student data, not curriculum content: ${why}. It wasn't added. Student data belongs in Odin on the school's server, never in a plan or an AI.`; return; }
     if (file.check.level === "warn") { W.held = W.held || []; W.held.push(file); return; }
     W.files.push(file);
+    const rm = file.roadmapDoc;
+    if (rm) {   // the plan follows the roadmap's dates and subject
+      const c = cls(W.classId), notes = [];
+      if (rm.pacing && rm.pacing.start !== W.start) { W.start = rm.pacing.start; notes.push(`The plan now starts on the roadmap's first day, ${fmtDate(rm.pacing.start)}.`); }
+      if (rm.subject && rm.subject !== W.subject) { W.subject = rm.subject; W.focus = null; notes.push(`Subject set to ${SUBJ[rm.subject]}.`); }
+      if (rm.grade != null && c && rm.grade !== c.grade) notes.push(`This roadmap is for ${gradeName(rm.grade)}; the class is ${gradeName(c.grade)}.`);
+      W.checkSkill = "";
+      if (notes.length) say(notes.join(" "));
+    }
   }
   async function makePlan() {
     const W = S.wiz; readWizard(); W.err = "";
     const { c, needs } = wizNeeds(W), pieces = wizPieces(W);
     S.busy = "Building the plan…"; render();
     try {
-      const plan = djMakePlan({ cls: c, subject: W.subject, start: W.start, weekdays: W.weekdays, off: W.off, schedule: W.schedule, minutes: wizMinutes(W), skillMin: W.skillMin, postAfter: W.postAfter, pieces, focus: W.focus || [], checkSkill: W.checkSkill, needs });
+      const plan = djMakePlan({ cls: c, subject: W.subject, start: W.start, weekdays: W.weekdays, off: W.off, schedule: W.schedule, minutes: wizMinutes(W), skillMin: W.skillMin, postAfter: W.postAfter, pieces, focus: W.focus || [], checkSkill: W.checkSkill, needs, roadmap: wizRoadmap(W) });
       const warn = [];
       if (S.ai.use !== "builtin") {
         plan.writer = aiName();
@@ -260,10 +280,11 @@
     return `<section class="panel">
       <div class="head"><div><h2>${esc(P.title)}</h2><p class="muted small">${esc(c.teacher)} · Room ${esc(c.room)} · ${fmtDate(P.start)} to ${fmtDate(P.end)} · ${P.minutes} min a day, ${P.skillMin} for skill time · steps by ${esc(P.writer)}</p></div>
         <div class="row"><button class="btn" data-act="today">Teach today</button><button class="btn ghost" data-act="print">Print plan</button><button class="btn ghost" data-act="pdel">Delete</button></div></div>
-      ${P.focus.length ? `<p class="small">Skill time: ${P.focus.map(g => `<span class="chip">${esc(g.name)} · ${g.codes.length}</span>`).join(" ")} · checks measure <b>${esc(djSkillName(P.subject, P.checkSkill))}</b></p>` : ""}
+      ${P.focus.length ? `<p class="small">Skill time: ${P.focus.map(g => `<span class="chip">${esc(g.name)} · ${g.codes.length}</span>`).join(" ")} · checks measure <b>${esc([...new Set([1, 2].map(c => djSkillName(P.subject, (P.cycleSkills || {})[c] || P.checkSkill)))].join(", then "))}</b></p>` : ""}
       ${wk.map((days, w) => `<h3>Week ${w + 1}</h3><div class="week">${days.map(d => `<button class="daycard ${d.done ? "done" : ""}" data-act="openday" data-i="${d.n - 1}">
         <span class="dh"><b>Day ${d.n}</b> ${fmtDate(d.date)} ${d.done ? "✓" : ""}</span>
         <span class="role r-${d.role}">${{ pre: "Pre-check", post: "Post-check", practice: "Practice", lesson: "Lesson", reteach: "Reteach" }[d.role]}</span>
+        ${d.roadmap ? `<span class="small muted">Roadmap day ${d.roadmap.day} · ${esc(d.roadmap.text || d.roadmap.kind)}</span>` : ""}
         <span class="small">${esc(d.lessonTitles.join("; ") || (P.pieces.find(p => p.id === d.piece) || {}).title || "")}</span>
         <span class="blocks">${d.blocks.map(b => `<span class="bk">${esc(b.start)} ${b.parts.map(p => `<i class="k-${DJ_KIND[p.kind].color}">${esc(DJ_KIND[p.kind].short)}</i>`).join("")}</span>`).join("")}</span></button>`).join("")}</div>`).join("")}
     </section>${viewChecks()}`;
@@ -295,9 +316,9 @@
     const P = S.plan, c = cls(), i = P.checks.findIndex(x => x.cycle === cy && x.role === role);
     S.busy = "The AI is writing the questions…"; render();
     try {
-      const pr = djAiCheckPrompt(P, role, cy), passage = P.subject === "reading" && ["LIT", "INF", "AG"].includes(P.checkSkill);
+      const cs = (P.cycleSkills || {})[cy] || P.checkSkill, pr = djAiCheckPrompt(P, role, cy), passage = P.subject === "reading" && ["LIT", "INF", "AG"].includes(cs);
       const out = aiParseQuestions(await askAI(pr), { choices: 4, passage });
-      const code = (P.standards.find(s => s.skill === P.checkSkill) || {}).code || "";
+      const code = (P.standards.find(s => s.skill === cs) || {}).code || "";
       P.checks[i] = Object.assign({}, P.checks[i], { items: out.items.map(it => Object.assign(it, { code, hint: role === "practice" ? it.hint : "" })), passage: out.passage, writer: aiName(), setId: null, demoSet: null });
       await savePlan(P); S.editCheck = `${cy}${role}`;
       say(`New questions written. Read every question and its answer before printing: the AI can be wrong.${out.warnings.length ? " " + out.warnings.join(" ") : ""}`);
@@ -315,7 +336,7 @@
         st = (c.sets || []).find(s => s.id === k.setId);
         if (!st) {
           const body = { classId: c.id, kind: role === "practice" ? "practice" : "test", title: k.title, subject: P.subject, band, week, content, key, codes: c.students.map(s => s.code),
-            source: "Di-Jestor: " + k.writer, planId: P.id, role, cycle: cy, skill: P.checkSkill, standards: k.standards || [] };
+            source: "Di-Jestor: " + k.writer, planId: P.id, role, cycle: cy, skill: k.skill || P.checkSkill, standards: k.standards || [] };
           const j = await api("api/sets", body);
           st = { id: j.id, kind: body.kind, title: k.title, subject: P.subject, band, week, total: k.items.length, content, key, keySheet: j.keySheet, sheets: j.sheets.map(x => ({ id: x.id, code: x.code, status: "ready", right: null })), planId: P.id, role, cycle: cy };
           (c.sets = c.sets || []).push(st); k.setId = st.id; await savePlan(P);
@@ -348,6 +369,7 @@
       <div class="daypick">${P.days.map((x, i) => `<button class="${i === S.day ? "on" : ""} ${x.done ? "done" : ""}" data-act="day" data-i="${i}">${x.n}<small>${x.weekday}</small></button>`).join("")}</div>
       <div class="head"><div><h2>Day ${d.n} · ${fmtDate(d.date)}</h2><p class="muted small">${esc(d.lessonTitles.join("; ") || "Unit lesson")} · cycle ${d.cycle}</p></div>
         <button class="btn ${d.done ? "ghost" : ""}" data-act="taught">${d.done ? "Taught ✓ (undo)" : "Mark this day taught"}</button></div>
+      ${d.roadmap ? viewDayRoadmap(P, d) : ""}
       ${lock && !lock.ready ? `<p class="notice">The post-check opens after ${lock.need} lessons of this cycle are taught (${lock.done} so far). Mark the earlier days taught, or open it from Checks.</p>` : ""}
       ${d.blocks.map(b => `<article class="block"><div class="time"><b>${esc(b.start)}</b><span>${esc(b.end)}</span></div><div class="parts">${b.parts.map(p => `
         <div class="part k-${DJ_KIND[p.kind].color}"><div class="ph"><span class="tag">${esc(DJ_KIND[p.kind].label)}</span><span class="mono small">${p.min} min${p.cont ? " (continued)" : ""}</span></div>
@@ -360,6 +382,12 @@
         </div>`).join("")}</div></article>`).join("")}
       <div class="row nav"><button class="btn ghost" data-act="day" data-i="${Math.max(0, S.day - 1)}" ${S.day ? "" : "disabled"}>Previous day</button><button class="btn ghost" data-act="day" data-i="${Math.min(P.days.length - 1, S.day + 1)}" ${S.day < P.days.length - 1 ? "" : "disabled"}>Next day</button></div>
     </section>`;
+  }
+  function viewDayRoadmap(P, d) {
+    const R = d.roadmap, w = (P.roadmap.weeks || {})[R.week];
+    return `<div class="rmday"><p><b>Roadmap day ${R.day}</b> · ${esc(R.kind)}${R.text ? ` “${esc(R.text)}”` : ""}</p>
+      <ul class="small">${R.items.map(it => `<li>${esc(it.label)}${it.standard ? ` · <span class="mono">${esc(it.standard)}</span>` : ""}${djRefText(it.refs || {}) ? ` · ${esc(djRefText(it.refs))}` : ""}</li>`).join("")}${R.outcome ? `<li>Student desired outcome: ${esc(R.outcome.text)}</li>` : ""}</ul>
+      ${w ? `<p class="small muted">This week also: ${esc([w.foundations.length ? "phonics " + w.foundations.map(x => x.name).join(", ") : "", w.grammar.length ? "grammar " + w.grammar.map(x => x.name + (x.te ? ` (${x.te})` : "")).join(", ") : "", w.spelling.length ? "spelling " + w.spelling.map(x => x.name + (x.te ? ` (${x.te})` : "")).join(", ") : "", w.writing ? "writing: " + w.writing.title : ""].filter(Boolean).join(" · "))}</p>` : ""}</div>`;
   }
   async function markTaught() {
     const P = S.plan, d = P.days[S.day], c = cls();

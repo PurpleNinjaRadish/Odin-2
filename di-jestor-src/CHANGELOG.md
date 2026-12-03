@@ -1,5 +1,25 @@
 # Di-Jestor changes
 
+## 0.2.0-alpha · December 2026
+
+- **Reads the roadmap itself, not only its headings.** A district instructional roadmap (PDF, Word or text) is read
+  into what is taught each day: the text (shared read, anchor text, paired selection) and its days, the steps
+  (prereading, read, reread), each reread skill with its standard, teacher's edition pages, workbook (RWC) pages and
+  slides, comparative reading, the desired outcomes and the assessment; the standards with their key skills; and each
+  week's phonics, grammar, spelling and writing. Lines a PDF splits or spaces oddly are put back together.
+- **The plan follows it day by day:** plan day 1 is the roadmap's day 1, on its dates (the plan moves to the roadmap's
+  first day, and covers all of its instructional days, up to 15). Each day teaches that day's items with the roadmap's
+  own steps, opens with the essential question, ends with the workbook page or the desired outcome, and gives the
+  roadmap's assessment on its day.
+- **The content it names is found in your files:** the slides it lists, from the slide show named like the text, and
+  teacher's edition pages by their page labels (T16, T17...).
+- Skill time uses the roadmap too: this week's phonics and spelling for foundational skills, the day's text and skill
+  for vocabulary and comprehension. Warm-ups recall the previous roadmap day.
+- Checks: each cycle measures the skill tier most of its taught standards belong to, and is tagged only with standards
+  that cycle teaches. Cycles are half the plan's days each.
+- Wizard: step 3 shows what was read from the roadmap, day by day, with its weeks.
+- Tests: a roadmap PDF in a district's layout with a teacher's edition and a slide show.
+
 ## 0.1.0-alpha · December 2026
 
 The first version. Needs Odin 0.11.0 or newer when connected.

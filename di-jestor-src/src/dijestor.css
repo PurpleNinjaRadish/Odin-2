@@ -126,3 +126,6 @@ details summary { cursor: pointer; color: var(--accent); }
   .pday { break-inside: auto; } .pblock { break-inside: avoid; border-top: 1px solid #999; padding: 4px 0; }
   #print ol { margin: 2px 0; }
 }
+.rmread, .rmday { background: var(--sunk); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.rmdays { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: .9rem; }
+.rmday ul { margin: 0; padding-left: 18px; }

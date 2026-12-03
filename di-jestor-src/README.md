@@ -8,7 +8,7 @@ teacher's own content with skill time for remediation, a practice sheet, and a p
 **Try the demo** (invented students only): <https://purpleninjaradish.github.io/Odin-2/di-jestor/>. At school, Odin's
 server serves the same app at `/di-jestor/`, behind Odin's sign-in.
 
-Version 0.1.0-alpha, with Odin 0.11.0's engine (see `odin/SOURCE.json`).
+Version 0.2.0-alpha, with Odin 0.11.0's engine (see `odin/SOURCE.json`).
 
 ## How a plan is made
 
@@ -16,8 +16,12 @@ Version 0.1.0-alpha, with Odin 0.11.0's engine (see `odin/SOURCE.json`).
 2. **Teaching time.** The days you teach, your daily schedule (subject, start, end), the minutes each subject must get,
    how much of the subject's time goes to the skill that needs remediation each day, and whether the post-check comes
    after 2 or 3 lessons. Days with no school are skipped.
-3. **Content.** PDFs, PowerPoint (.pptx), Word (.docx), text, or a roadmap as CSV (date, title, standards). Files are read
-   on the device and never uploaded. Odin's roadmap for the two weeks is already there.
+3. **Content.** The roadmap, slide shows, teacher's edition and textbook pages: PDFs, PowerPoint (.pptx), Word (.docx),
+   text, or a roadmap as CSV (date, title, standards). Files are read on the device and never uploaded.
+   **An instructional roadmap is read day by day** (0.2): the text read on each day, its prereading, read and reread
+   steps, each skill with its standard, teacher's edition pages, workbook pages and slides, the desired outcomes and the
+   assessment, and each week's phonics, grammar, spelling and writing. The plan takes the roadmap's dates and follows
+   it day by day, and each day shows the slides and teacher's edition pages the roadmap names, found in your files.
 4. **Needs.** From Odin's weekly focus: each student's primary need (focus of interventions), grouped by skill, with the
    format Odin recommends (whole class, small group, one-on-one). Pick the groups for skill time and the skill the checks
    measure. **Best fits** shows which pages, slides and activities in your content best reach each skill, and why.
@@ -79,6 +83,7 @@ the newest version each time it opens online.
 | Path | What it is |
 | --- | --- |
 | `src/content.js` | Reading PDFs (pdf.js), PowerPoint and Word files (their zip, unpacked by the browser), text and roadmap CSVs into pieces; matching pieces and their activities to skills and standards |
+| `src/roadmap.js` | Reading an instructional roadmap into what is taught each day (texts, steps, skills, standards, pages, slides, outcomes, weeks) |
 | `src/planner.js` | Needs from Odin's engine, the ten days, 30-minute blocks, skill time, checks, the AI prompts and reading the AI's days |
 | `src/app.js`, `src/dijestor.css`, `src/head.html` | The page: the five steps, the plan, Today, Checks, AI models |
 | `src/samples.js` | The demo's sample units (written for the demo) |
